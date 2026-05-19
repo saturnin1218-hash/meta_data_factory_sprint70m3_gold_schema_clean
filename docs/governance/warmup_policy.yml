@@ -1,0 +1,32 @@
+policy_version: warmup_v1
+purpose: >
+  Make rolling-window warmup explicit so ML/backtests do not treat expected
+  initial NaNs as source failures.
+rules:
+  dl_chain_tvl_primary_momentum_7d:
+    warmup_required_days: 7
+    nan_allowed_reason: rolling_feature_warmup
+  dl_chain_tvl_primary_momentum_30d:
+    warmup_required_days: 30
+    nan_allowed_reason: rolling_feature_warmup
+  dl_stablecoins_primary_momentum_7d:
+    warmup_required_days: 7
+    nan_allowed_reason: rolling_feature_warmup
+  dl_stablecoins_primary_momentum_30d:
+    warmup_required_days: 30
+    nan_allowed_reason: rolling_feature_warmup
+  feature_dl_stablecoin_liquidity_7d:
+    warmup_required_days: 7
+    nan_allowed_reason: rolling_feature_warmup
+  feature_dl_stablecoin_liquidity_30d:
+    warmup_required_days: 30
+    nan_allowed_reason: rolling_feature_warmup
+future_yfinance_features:
+  yf_return_1d:
+    warmup_required_bars: 1
+  yf_momentum_7d:
+    warmup_required_bars: 7
+  yf_momentum_30d:
+    warmup_required_bars: 30
+  yf_rolling_corr_30d:
+    warmup_required_bars: 30

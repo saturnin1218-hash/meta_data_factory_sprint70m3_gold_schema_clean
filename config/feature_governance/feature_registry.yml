@@ -1,0 +1,208 @@
+version: feature_governance_v1
+purpose: >
+  Registry explicite des groupes de colonnes présents dans les datasets Silver/Gold.
+  Chaque groupe documente la signification économique, la causalité et les règles d'usage.
+
+feature_groups:
+  binance_ohlcv:
+    family: crypto_price_volume
+    source: Binance Vision
+    exact_columns: [open, high, low, close, volume, quote_asset_volume, number_of_trades, taker_buy_base_asset_volume, taker_buy_quote_asset_volume]
+    prefixes: []
+    pit_safe: true
+    economic_meaning: >
+      Données de prix/volume de la paire crypto. Base de référence du modèle et des labels.
+    ml_usage: always_available_core_features
+    leakage_risk: medium_if_bar_not_closed
+    required_time_columns: [bar_open_time, bar_close_time, feature_available_at, decision_timestamp]
+    nan_policy: critical_no_nan_after_bar_available
+
+  binance_time_semantics:
+    family: time_semantics
+    source: Binance Silver
+    exact_columns: [timestamp, symbol, close_time, bar_open_time, binance_bar_open_time, bar_close_time, feature_available_at, decision_timestamp, interval, _storage_layer, _merge_version, _pit_as_of]
+    prefixes: [_strict_feature_availability]
+    pit_safe: true
+    economic_meaning: Colonnes de contrôle temporel et de lineage du dataset principal.
+    ml_usage: audit_only_not_model_features
+    leakage_risk: low
+    nan_policy: critical_no_nan
+
+  binance_metrics:
+    family: derivatives_positioning
+    source: Binance Vision metrics
+    exact_columns: [open_interest, open_interest_value, toptrader_account_long_short_ratio, toptrader_position_long_short_ratio, global_account_long_short_ratio, taker_long_short_vol_ratio]
+    prefixes: [_metrics_]
+    pit_safe: true
+    economic_meaning: >
+      Mesure du levier, du crowding et de l'orientation long/short des traders.
+    ml_usage: alpha_context_and_risk_filter
+    leakage_risk: low_if_age_seconds_non_negative
+    required_time_columns: [_metrics_published_at, _metrics_age_seconds]
+    nan_policy: allowed_if_source_gap_or_before_first_publication
+
+  binance_funding:
+    family: derivatives_carry
+    source: Binance Vision fundingRate
+    exact_columns: [funding_rate, mark_price]
+    prefixes: [_funding_]
+    pit_safe: true
+    economic_meaning: >
+      Coût de financement perpétuel. Indique déséquilibre long/short et coût de carry.
+    ml_usage: alpha_context_and_contrarian_signal
+    leakage_risk: low_if_age_seconds_non_negative
+    required_time_columns: [_funding_published_at, _funding_age_seconds]
+    nan_policy: allowed_if_before_first_publication
+
+  macro_fred_alfred:
+    family: macro_fundamental
+    source: FRED/ALFRED
+    prefixes: [macro_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: >
+      Indicateurs macro avec dates de publication et/ou vintages. Fournit contexte inflation,
+      emploi, taux et régime macro global.
+    ml_usage: regime_context_low_frequency
+    leakage_risk: high_if_vintage_ignored
+    required_time_suffixes: [_effective_available_at, _publication_age_seconds, _observation_age_seconds]
+    nan_policy: critical_for_selected_macro_series_after_first_publication
+
+  defillama_onchain:
+    family: onchain_liquidity
+    source: DefiLlama
+    prefixes: [dl_, feature_dl_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: >
+      TVL et stablecoins. Mesure l'activité on-chain et la liquidité crypto-native.
+    ml_usage: medium_frequency_liquidity_context
+    leakage_risk: medium_because_latest_snapshot_source
+    required_time_suffixes: [_effective_available_at, _availability_age_seconds, _observation_timestamp]
+    nan_policy: warmup_allowed_for_momentum_columns
+
+  yfinance_cross_asset:
+    family: cross_asset_risk
+    source: yfinance / Yahoo Finance
+    prefixes: [yf_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: >
+      Marchés actions, volatilité, dollar, bonds et matières premières. Sert à mesurer le contexte
+      risk-on/risk-off et les chocs intermarket autour de la crypto.
+    ml_usage: market_context_and_regime_filter
+    leakage_risk: medium_because_non_vintage_latest_snapshot
+    required_time_suffixes: [_effective_available_at, _age_seconds, _observation_age_seconds]
+    nan_policy: market_calendar_gaps_allowed_no_forward_fill_beyond_tolerance
+
+  binance_mark_index_premium:
+    family: derivatives_price_basis
+    source: Binance Vision mark/index/premium klines
+    prefixes: [mark_, index_, premium_, _mark_, _index_, _premium_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: Mark price, index price and premium-index context for perp basis and liquidation-sensitive regimes.
+    ml_usage: alpha_context_and_risk_filter
+    leakage_risk: low_if_age_seconds_non_negative
+    nan_policy: allowed_if_dataset_not_requested_or_before_first_publication
+
+  binance_aggtrades:
+    family: microstructure_flow
+    source: Binance Vision aggTrades
+    prefixes: [aggtrades_, _aggtrades_]
+    exact_columns:
+      - agg_trade_count
+      - agg_volume
+      - agg_notional
+      - agg_buy_trade_count
+      - agg_buy_volume
+      - agg_buy_notional
+      - agg_sell_trade_count
+      - agg_sell_volume
+      - agg_sell_notional
+      - agg_vwap
+      - agg_buy_vwap
+      - agg_sell_vwap
+      - agg_trade_imbalance_count
+      - agg_volume_imbalance
+      - agg_notional_imbalance
+    pit_safe: true
+    economic_meaning: >
+      Flux de transactions exécutées agrégé sur la bougie close: nombre de trades, volumes, notionnels,
+      VWAP buy/sell et déséquilibres acheteur/vendeur. Ces colonnes sont utilisables seulement après
+      fermeture de bougie / feature_available_at en mode strict.
+    ml_usage: alpha_microstructure_after_bar_close
+    leakage_risk: medium_if_bar_not_closed
+    required_time_columns: [_aggtrades_bar_open_time, _aggtrades_bar_close_time, _aggtrades_feature_available_at]
+    nan_policy: allowed_if_dataset_not_requested_or_source_gap
+
+  binance_bookticker:
+    family: orderbook_top_of_book
+    source: Binance Vision bookTicker
+    prefixes: [book_, _bookticker_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: Best bid/ask microstructure aggregated to bar level.
+    ml_usage: alpha_microstructure_after_bar_close
+    leakage_risk: medium_if_bar_not_closed
+    nan_policy: allowed_if_dataset_not_requested
+
+  dune_onchain_flows:
+    family: onchain_exchange_flows
+    source: Dune
+    prefixes: [dune_, feature_dune_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: DEX/CEX/on-chain flow features computed from Dune queries.
+    ml_usage: medium_frequency_flow_context
+    leakage_risk: medium_depends_on_query_and_reconstructed_availability
+    nan_policy: allowed_if_paid_or_unavailable_dataset_skipped
+
+
+  deribit_historical_option_trades:
+    family: options_derivatives_flow
+    source: Deribit history public API option trades
+    prefixes: [deribit_opt_, deribit_opt_hist_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: >
+      Features horaires construites à partir des trades options Deribit historiques: flux calls/puts,
+      notionnels, IV observées, ATM IV, skew et term structure. Les agrégations couvrent uniquement
+      la fenêtre [bar_open_time, bar_close_time) et ne deviennent disponibles qu'à la clôture de barre.
+    ml_usage: options_flow_and_volatility_regime_features
+    leakage_risk: low_if_bar_close_available_at_and_limited_ffill_age_used
+    required_time_columns: [deribit_opt_feature_available_at, deribit_opt_age_seconds]
+    nan_policy: counts_zero_when_no_trade_iv_surface_nan_then_limited_ffill_with_age_stale_flags
+
+  deribit_options_context:
+    family: options_derivatives_context
+    source: Deribit public API / Bronze snapshots
+    prefixes: [deribit_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: Options/futures context, IV, basis, open interest and term-structure features.
+    ml_usage: options_regime_and_risk_context
+    leakage_risk: low_if_backward_merge_and_no_forward_debug
+    nan_policy: allowed_if_currency_or_endpoint_unavailable
+
+  gold_lineage:
+    family: lineage_audit
+    source: Meta Data Factory Gold export
+    prefixes: [_gold_]
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: Gold lineage fields used for reproducibility and source tracing.
+    ml_usage: audit_only_not_model_features
+    leakage_risk: low
+    nan_policy: critical_no_nan
+
+  internal_lineage_and_qa:
+    family: lineage_audit
+    source: Meta Data Factory internal QA/lineage
+    regex_patterns: ['^_[A-Za-z0-9].*']
+    exact_columns: []
+    pit_safe: true
+    economic_meaning: Internal source, age, QA and lineage fields; usually excluded from model features except age diagnostics.
+    ml_usage: audit_only_or_explicit_age_features
+    leakage_risk: low_unless_label_or_future_timestamp
+    nan_policy: source_specific

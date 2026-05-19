@@ -1,0 +1,32 @@
+version: feature_governance_v1
+purpose: Taxonomie économique officielle des familles de features.
+
+families:
+  crypto_price_volume:
+    description: Prix, volume, liquidité immédiate et activité de trading Binance.
+    expected_use: base de labels, retours, volatilité, microstructure simple.
+  derivatives_positioning:
+    description: Open interest, ratios long/short et pression taker.
+    expected_use: crowding, levier, sentiment spéculatif, squeeze risk.
+  derivatives_carry:
+    description: Funding et coût de portage des perpétuels.
+    expected_use: excès de longs/shorts, carry, contrarian signals.
+  macro_fundamental:
+    description: Inflation, chômage, taux et variables macro avec publication/vintage.
+    expected_use: régime macro, policy cycle, stress taux, contexte de liquidité.
+  onchain_liquidity:
+    description: TVL, stablecoins, liquidité crypto-native.
+    expected_use: dry powder, expansion/contraction de liquidité, adoption DeFi.
+  cross_asset_risk:
+    description: Indices actions, VIX, dollar, bonds, or, pétrole.
+    expected_use: risk-on/risk-off, stress systémique, lead/lag intermarket.
+  time_semantics:
+    description: Colonnes techniques de disponibilité, âge, publication, PIT.
+    expected_use: audit anti-lookahead, filtrage causal, debug merges.
+  engineered_context:
+    description: Features construites depuis les sources brutes, momentum, rolling, scores.
+    expected_use: ML, filtrage de régime, scoring de contexte.
+
+  options_derivatives_flow:
+    description: Flux et volatilité implicite observés sur trades options historiques Deribit.
+    expected_use: régime de volatilité, skew, activité put/call, concentration de flux options.

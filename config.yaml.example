@@ -1,0 +1,193 @@
+project:
+  name: meta_data_factory_sprint43_1_macro_pit
+  description: Binance Vision + macro FRED/ALFRED PIT strict example
+
+# Ne jamais écrire la vraie clé API dans ce fichier.
+# Sous Windows PowerShell:
+#   setx FRED_API_KEY "your_fred_api_key_here"
+# puis fermer/rouvrir PowerShell.
+secrets:
+  fred_api_key_env: FRED_API_KEY
+
+data:
+  dataset: klines
+  datasets:
+    - klines
+    - metrics
+    - fundingRate
+    - markPriceKlines
+    # Datasets optionnels utiles pour enrichir le SILVER:
+    # - indexPriceKlines
+    # - premiumIndexKlines
+    # - aggTrades
+    # - bookTicker
+    # - spotKlines
+    # - PERPliquidationSnapshot
+  symbol: ETHUSDT
+  interval: 1h
+  start: 2024-01-01
+  end: 2024-01-05
+  granularity: daily
+
+paths:
+  raw: data_raw_test
+  bronze: data_bronze_test
+  silver: data_silver_test
+  logs: logs
+
+execution:
+  overwrite: true
+  fail_on_qa_error: true
+  timeout: 30
+  max_retries: 3
+  retry_backoff_sec: 2.0
+  fetch_workers: 1
+  bronze_workers: 1
+  parser_engine: polars
+  bronze_validation_mode: fast
+  bronze_compute_file_hash: false
+
+  # keep_all              -> garde RAW + BRONZE + SILVER
+  # keep_raw_and_silver   -> supprime BRONZE, garde RAW + SILVER
+  # keep_silver_only      -> supprime RAW + BRONZE, garde SILVER uniquement
+  retention_mode: keep_all
+  # Sprint45: arrêt propre si la mémoire système utilisée dépasse ce seuil avant un mois silver lourd. 0=désactivé.
+  max_memory_percent: 88
+
+raw_qa:
+  min_rows: 1
+  null_threshold_critical: 0.05
+  null_threshold_warning: 0.01
+
+silver:
+  snapshot_asset_root: null
+
+  # Tolérances temporelles utilisées lors du merge causal SILVER
+  metrics_tolerance: 6h
+  funding_tolerance: 12h
+  macro_tolerance: 370D
+
+  # Seuils QA SILVER
+  qa_min_rows: 10
+  qa_base_null_threshold_error: 0.01
+  qa_derived_null_threshold_warning: 0.25
+  qa_metrics_coverage_warning: 0.50
+  qa_funding_coverage_warning: 0.20
+  qa_policy: strict
+
+  parquet_engine: auto
+  aggtrades_engine: auto
+  single_output: false
+
+  # Anti-lookahead strict pour les features de bar complètes:
+  # - false = compatibilité historique: timestamp = ouverture de bougie
+  # - true  = timestamp = décision/disponibilité = close_time + bar_publication_lag
+  # Recommandé pour ML/backtests décisionnels.
+  strict_feature_availability: true
+  bar_publication_lag: 0s
+
+pit:
+  enabled: true
+  as_of_time: null
+  metrics_publication_lag: 0s
+  funding_publication_lag: 0s
+
+macro:
+  enabled: true
+  # AUTO route les séries révisables vers ALFRED et les séries daily/marché vers FRED.
+  source: AUTO
+  publication_lag: 1D
+  strict_macro_pit: true
+  tolerance: 370D
+
+  # Exemple validé Sprint 43.1:
+  # CPIAUCSL -> ALFRED, UNRATE -> ALFRED, DGS10 -> FRED
+  series:
+    - CPIAUCSL
+    - UNRATE
+    - DGS10
+
+  # Forçage optionnel du routage:
+  alfred_series: []
+  fred_series: []
+
+  # Ne mettre à true que pour debug/recherche exploratoire.
+  # Les séries révisables via FRED ne sont pas PIT strictes.
+  allow_fred_revised_proxy: false
+
+notes:
+  validated_commands:
+    tests:
+      - pytest -q
+      - pytest tests/test_sprint33_macro_hardening.py -q
+      - pytest tests/test_sprint42_macro_anti_leakage.py -q
+      - pytest tests/test_sprint43_fallback_logging.py -q
+    e2e_macro: >
+      python run.py binance-macro-e2e --symbol ETHUSDT --interval 1h
+      --start 2024-01-01 --end 2024-01-05
+      --datasets klines metrics fundingRate markPriceKlines
+      --macro-series CPIAUCSL UNRATE DGS10 --macro-source AUTO
+      --macro-publication-lag 1D --raw-root data_raw_test
+      --bronze-root data_bronze_test --silver-root data_silver_test
+      --fetch-workers 1 --bronze-workers 1 --overwrite
+
+  expected_validated_result:
+    tests: "111 passed, 1 skipped"
+    macro_routing:
+      CPIAUCSL: ALFRED
+      UNRATE: ALFRED
+      DGS10: FRED
+    silver_expected:
+      qa_issue_count: 0
+      strict_macro_pit: true
+      negative_age: 0
+
+  metrics_block:
+    raw_binance_columns:
+      - create_time
+      - sum_open_interest
+      - sum_open_interest_value
+      - count_toptrader_long_short_ratio
+      - sum_toptrader_long_short_ratio
+      - count_long_short_ratio
+      - sum_taker_long_short_vol_ratio
+    normalized_pipeline_columns:
+      - open_interest
+      - open_interest_value
+      - toptrader_account_long_short_ratio
+      - toptrader_position_long_short_ratio
+      - global_account_long_short_ratio
+      - taker_long_short_vol_ratio
+
+  mark_price:
+    explanation: >
+      mark_price est le prix de référence calculé par Binance pour les dérivés.
+      Il est utilisé pour les mécanismes de marge, funding et liquidation.
+    important: >
+      Le champ mark_price du dataset fundingRate peut être vide selon le layout
+      Binance Vision. Pour obtenir un vrai bloc mark price exploitable, ajouter
+      markPriceKlines dans datasets.
+
+  macro_pit_semantics:
+    alfred: "available_at = realtime_start/vintage_date, puis publication_lag"
+    fred: "available_at = observation timestamp proxy, puis publication_lag; réservé aux séries daily/marché"
+    merge: "backward only sur effective_available_at = available_at + macro_publication_lag"
+
+# Sprint 51 — Exemple DefiLlama standalone
+# La source DefiLlama est isolée du cœur Binance/Macro.
+defillama:
+  datasets:
+    - stablecoins
+    - chain_tvl
+    - protocol_tvl
+    - dex_volumes
+    - perp_volumes
+    - fees_revenue
+    - yields
+    - bridges
+    - hacks
+  time_contract: "[start, end)"
+  pit_policy:
+    available_at: fetched_at
+    effective_available_at: available_at
+    availability_quality: snapshot_api_not_true_vintage

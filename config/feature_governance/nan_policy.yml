@@ -1,0 +1,38 @@
+version: feature_governance_v1
+purpose: Politique officielle des NaN par source/famille.
+
+allowed_nan_causes:
+  warmup: Rolling/momentum impossible avant nombre minimal d'observations.
+  market_closed: Marchés traditionnels fermés pendant week-end/jours fériés.
+  before_first_publication: Source externe non encore disponible causalement.
+  source_gap: Absence réelle de donnée source.
+  paid_api_skipped: Dataset demandé mais non collectable sans plan API payant.
+
+forbidden_nan_causes:
+  missing_required_column: Colonne obligatoire absente du schéma.
+  failed_merge_silent: Merge asof raté sans diagnostic.
+  post_warmup_unexplained_null: NaN après période de warmup sans justification.
+  negative_age_hidden: NaN ou valeurs masquant un age négatif.
+
+policies:
+  binance_ohlcv:
+    critical_columns: [timestamp, open, high, low, close, volume]
+    allow_nan: false
+    severity: error
+
+  macro:
+    critical_columns_suffixes: [_effective_available_at, _publication_age_seconds]
+    allow_nan_after_first_available: false
+    severity: error
+
+  defillama:
+    critical_columns_suffixes: [_effective_available_at, _availability_age_seconds]
+    allow_warmup_nan: true
+    allow_source_gap_nan: true
+    severity: warning
+
+  yfinance:
+    critical_columns_suffixes: [_effective_available_at, _age_seconds]
+    allow_market_calendar_nan: true
+    allow_before_first_publication_nan: true
+    severity: warning

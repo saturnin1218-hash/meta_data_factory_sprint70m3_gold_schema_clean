@@ -1,0 +1,24 @@
+policy_version: nan_policy_v1
+purpose: >
+  Distinguish expected missing values from data-quality errors in the
+  multi-source PIT-safe crypto dataset.
+allowed_nan_reasons:
+  market_closed:
+    applies_to: [yfinance]
+    examples: [weekends, exchange_holidays, ticker_history_gap]
+  source_publication_lag:
+    applies_to: [macro, defillama, yfinance]
+    examples: [first_intraday_rows_before_effective_available_at]
+  rolling_feature_warmup:
+    applies_to: [defillama, future_yfinance_features]
+    examples: [momentum_7d, momentum_30d, rolling_corr_30d]
+  paid_or_unavailable_dataset_skipped:
+    applies_to: [defillama]
+    examples: [perp_volumes_requires_paid_api]
+forbidden_nulls:
+  core_bar_columns: [timestamp, symbol, open, high, low, close, volume]
+  causal_metadata_when_matched: [effective_available_at, age_seconds]
+monitoring_thresholds:
+  yfinance_mean_coverage_warning_below: 0.80
+  defillama_primary_value_coverage_warning_below: 0.80
+  macro_mean_coverage_warning_below: 0.95

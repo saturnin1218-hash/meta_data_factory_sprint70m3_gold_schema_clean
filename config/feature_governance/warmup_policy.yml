@@ -1,0 +1,23 @@
+version: feature_governance_v1
+purpose: Règles explicites pour les NaN de début de période dus aux lookbacks/rolling windows.
+
+rules:
+  defillama_momentum_7d:
+    columns: [dl_chain_tvl_primary_momentum_7d, dl_stablecoins_primary_momentum_7d, feature_dl_stablecoin_liquidity_7d]
+    warmup_required_days: 7
+    expected_initial_nan: true
+    severity_if_null_after_warmup: warning
+    economic_reason: Un momentum 7 jours nécessite au moins 7 observations daily précédentes.
+
+  defillama_momentum_30d:
+    columns: [dl_chain_tvl_primary_momentum_30d, dl_stablecoins_primary_momentum_30d, feature_dl_stablecoin_liquidity_30d]
+    warmup_required_days: 30
+    expected_initial_nan: true
+    severity_if_null_after_warmup: warning
+    economic_reason: Un momentum 30 jours nécessite un historique supérieur au mois analysé.
+
+  future_feature_rolling_returns:
+    pattern_examples: [_ret_20d, _vol_20d, _corr_30d, _zscore_30d]
+    warmup_required_bars: depends_on_window
+    expected_initial_nan: true
+    severity_if_null_after_warmup: warning_or_error_depending_feature

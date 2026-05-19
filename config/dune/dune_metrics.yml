@@ -1,0 +1,68 @@
+dune:
+  defaults:
+    # Sprint60 cost optimization: daily by default + one bundled SQL query.
+    # Use --granularity 1h explicitly only for short, targeted investigations.
+    granularity: 1d
+    publication_lag: 4h
+    tolerance: 7D
+    # performance omitted by default: avoids HTTP 400 "Invalid performance tier" depending on plan.
+    performance: null
+
+  metrics:
+    # Cost-optimized default: ONE Dune query returns the 5 Core Pack metric_name values.
+    dune_corepack_v1:
+      sql_path: config/dune/sql/dune_corepack_v1.sql
+      query_id: null
+      granularity: 1d
+      publication_lag: 4h
+      tolerance: 7D
+      unit: mixed
+      output_metrics:
+        - stablecoin_net_issuance
+        - cex_stablecoin_netflow
+        - btc_cex_netflow
+        - eth_cex_netflow
+        - whale_to_cex_flow
+      description: Sprint60 one-shot Core Pack query; reduces Dune compute/export credits by mutualizing scans and defaulting to daily rows.
+
+    # Backward-compatible individual metrics. Kept for debug or targeted 1h investigations.
+    stablecoin_net_issuance:
+      sql_path: config/dune/sql/stablecoin_net_issuance.sql
+      query_id: null
+      granularity: 1d
+      publication_lag: 4h
+      tolerance: 7D
+      unit: USD
+      description: Stablecoin mint - burn, daily by default since Sprint60.
+    cex_stablecoin_netflow:
+      sql_path: config/dune/sql/cex_stablecoin_netflow.sql
+      query_id: null
+      granularity: 1d
+      publication_lag: 4h
+      tolerance: 7D
+      unit: USD
+      description: Stablecoin inflow CEX - outflow CEX, daily by default since Sprint60.
+    btc_cex_netflow:
+      sql_path: config/dune/sql/btc_cex_netflow.sql
+      query_id: null
+      granularity: 1d
+      publication_lag: 4h
+      tolerance: 7D
+      unit: BTC
+      description: BTC inflow CEX - outflow CEX, daily by default since Sprint60.
+    eth_cex_netflow:
+      sql_path: config/dune/sql/eth_cex_netflow.sql
+      query_id: null
+      granularity: 1d
+      publication_lag: 4h
+      tolerance: 7D
+      unit: ETH
+      description: ETH inflow CEX - outflow CEX, daily by default since Sprint60.
+    whale_to_cex_flow:
+      sql_path: config/dune/sql/whale_to_cex_flow.sql
+      query_id: null
+      granularity: 1d
+      publication_lag: 4h
+      tolerance: 7D
+      unit: USD
+      description: Whale to CEX flow, daily by default since Sprint60.

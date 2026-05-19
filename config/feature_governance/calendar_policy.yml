@@ -1,0 +1,42 @@
+version: feature_governance_v1
+purpose: Semantics calendrier et disponibilité pour sources multi-fréquences.
+
+global_time_contract: "[start, end)"
+default_merge_direction: backward_asof_only
+
+sources:
+  crypto_binance:
+    calendar: 24_7
+    timezone: UTC
+    closed_days: none
+    availability_rule: bar_close_time_or_feature_available_at
+
+  macro_fred_alfred:
+    calendar: publication_calendar
+    timezone: US/Eastern_or_source_specific
+    availability_rule: published_at + configured_macro_publication_lag
+    recommended_lag: 1D conservative unless exact release timestamp is known
+
+  defillama:
+    calendar: daily_snapshot_reconstructed
+    timezone: UTC
+    availability_rule: observation_date + defillama_publication_lag
+    recommended_lag: 1D
+
+  yfinance:
+    calendar: exchange_specific_business_days
+    timezone: exchange_native_then_UTC_normalized
+    availability_rule: available_at from Bronze, optionally plus yfinance_publication_lag
+    current_policy: timestamp_plus_1D_conservative in Bronze
+    recommended_future_improvement: exchange_close_timestamp_by_ticker
+    ticker_calendar_notes:
+      ^GSPC: US equity calendar, New York close
+      ^IXIC: US equity calendar, New York close
+      ^VIX: CBOE calendar, US market hours
+      DX-Y.NYB: ICE/NYBOT dollar index calendar
+      TLT: US ETF calendar, New York close
+      GC=F: COMEX futures calendar, extended futures sessions
+      CL=F: NYMEX futures calendar, extended futures sessions
+      ^FCHI: Euronext Paris calendar
+      ^GDAXI: Xetra Germany calendar
+      ^N225: Tokyo Stock Exchange calendar

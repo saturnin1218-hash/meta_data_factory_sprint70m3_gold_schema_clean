@@ -1,0 +1,148 @@
+version: feature_governance_v1
+purpose: >
+  Catalogue explicite des données brutes utilisées par le pipeline multi-source.
+  Ce fichier décrit ce que chaque donnée représente économiquement avant toute feature engineering.
+
+raw_sources:
+  binance_klines:
+    source: Binance Vision
+    dataset: klines
+    storage_layers: [raw, bronze, silver]
+    native_frequency: configurable, e.g. 1h
+    economic_category: crypto_price_volume
+    economic_meaning: >
+      Bougies OHLCV de marché crypto. Sert de base temporelle principale pour les décisions,
+      les retours, la volatilité réalisée et les labels de backtest.
+    key_columns:
+      open: prix ouverture de la bougie
+      high: plus haut de la bougie
+      low: plus bas de la bougie
+      close: prix clôture de la bougie
+      volume: volume base asset
+      quote_asset_volume: volume quote asset
+      number_of_trades: nombre de transactions agrégées
+      taker_buy_base_asset_volume: volume acheteur agressif base asset
+      taker_buy_quote_asset_volume: volume acheteur agressif quote asset
+    pit_safe: true
+    revision_risk: low
+    leakage_notes: >
+      Les colonnes OHLCV d'une bougie ne doivent être utilisées qu'après bar_close_time / feature_available_at.
+
+  binance_metrics:
+    source: Binance Vision
+    dataset: metrics
+    storage_layers: [raw, bronze, silver]
+    native_frequency: usually 5m/1h depending source materialization
+    economic_category: derivatives_positioning_sentiment
+    economic_meaning: >
+      Données de positionnement dérivés: open interest, ratios long/short traders,
+      pression taker long/short. Mesure le levier, le crowding et le sentiment des participants.
+    key_columns:
+      open_interest: quantité de contrats ouverts
+      open_interest_value: valeur notionnelle de l'open interest
+      toptrader_account_long_short_ratio: ratio comptes top traders long/short
+      toptrader_position_long_short_ratio: ratio positions top traders long/short
+      global_account_long_short_ratio: ratio comptes globaux long/short
+      taker_long_short_vol_ratio: ratio volume taker buy/sell
+    pit_safe: true
+    revision_risk: low_to_medium
+    leakage_notes: >
+      Toujours merger backward sur _metrics_published_at / source timestamp. Vérifier _metrics_age_seconds >= 0.
+
+  binance_funding_rate:
+    source: Binance Vision
+    dataset: fundingRate
+    storage_layers: [raw, bronze, silver]
+    native_frequency: 8h
+    economic_category: derivatives_carry_leverage
+    economic_meaning: >
+      Taux de financement perpétuel. Représente le coût relatif des positions longues vs courtes.
+      Peut signaler un excès de levier et des régimes de crowding.
+    key_columns:
+      funding_rate: taux de financement
+      mark_price: prix de référence associé
+    pit_safe: true
+    revision_risk: low
+    leakage_notes: >
+      Le funding ne doit être disponible qu'à partir de son timestamp/published_at effectif.
+
+  macro_alfred:
+    source: ALFRED
+    datasets: [CPIAUCSL, UNRATE]
+    storage_layers: [raw, bronze, silver]
+    native_frequency: monthly
+    economic_category: macro_fundamental_vintage
+    economic_meaning: >
+      Indicateurs macroéconomiques avec vintages. CPI mesure l'inflation; UNRATE mesure le chômage.
+      Les vintages permettent une reconstruction point-in-time stricte.
+    pit_safe: true
+    revision_risk: high
+    leakage_notes: >
+      Toujours utiliser vintage/published_at/effective_available_at. Ne jamais utiliser une valeur révisée future.
+
+  macro_fred:
+    source: FRED
+    datasets: [DGS10]
+    storage_layers: [raw, bronze, silver]
+    native_frequency: daily_business_days
+    economic_category: rates_macro_context
+    economic_meaning: >
+      DGS10 approxime le rendement du Treasury US 10 ans. Sert de proxy coût du capital,
+      pression taux, régime macro et discount rate.
+    pit_safe: true_with_publication_policy
+    revision_risk: medium
+    leakage_notes: >
+      FRED peut être utilisé avec politique de publication conservatrice; vérifier publication_age_seconds >= 0.
+
+  defillama_chain_tvl:
+    source: DefiLlama
+    dataset: chain_tvl
+    storage_layers: [raw, bronze, silver]
+    native_frequency: daily
+    economic_category: onchain_liquidity_activity
+    economic_meaning: >
+      TVL agrégée des chaînes. Sert de proxy d'activité on-chain, capital engagé et liquidité DeFi.
+    pit_safe: true_with_reconstructed_daily_lag
+    revision_risk: medium
+    leakage_notes: >
+      DefiLlama peut réviser l'historique. Snapshot diffing recommandé pour la production stricte.
+
+  defillama_stablecoins:
+    source: DefiLlama
+    dataset: stablecoins
+    storage_layers: [raw, bronze, silver]
+    native_frequency: daily
+    economic_category: crypto_liquidity
+    economic_meaning: >
+      Offre de stablecoins. Sert de proxy de liquidité crypto disponible, potentiel dry powder,
+      expansion/contraction monétaire crypto-native.
+    pit_safe: true_with_reconstructed_daily_lag
+    revision_risk: medium
+    leakage_notes: >
+      Momentum 7d/30d nécessite warmup. Ne pas imputer silencieusement les trous.
+
+  yfinance_market_ohlcv:
+    source: Yahoo Finance via yfinance
+    dataset: market_ohlcv
+    storage_layers: [raw, bronze, silver]
+    native_frequency: daily
+    economic_category: cross_asset_market_context
+    economic_meaning: >
+      Indices actions, volatilité, dollar, taux, commodities et proxies macro de marché.
+      Sert à contextualiser le régime risk-on/risk-off de la crypto.
+    tickers:
+      ^GSPC: S&P 500, benchmark actions US large caps
+      ^IXIC: Nasdaq Composite, proxy croissance/tech/risk-on
+      ^VIX: volatilité implicite actions US, proxy stress/fear
+      DX-Y.NYB: Dollar Index, proxy force USD/liquidité mondiale
+      TLT: ETF Treasuries longues maturités, proxy duration/taux longs
+      GC=F: futures or, proxy valeur refuge / inflation hedge
+      CL=F: futures pétrole, proxy énergie/inflation/croissance
+      ^FCHI: CAC 40, actions France/Europe
+      ^GDAXI: DAX, actions Allemagne/Europe cyclique
+      ^N225: Nikkei 225, actions Japon/Asie
+    pit_safe: true_with_available_at
+    revision_risk: medium_latest_snapshot
+    leakage_notes: >
+      yfinance n'est pas une source vintage. Les données doivent être traitées comme latest_snapshot_non_vintage.
+      Garder effective_available_at et age_seconds. Pour production stricte, ajouter snapshot diffing.

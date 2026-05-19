@@ -1,0 +1,25 @@
+policy_version: yfinance_calendar_semantics_v1
+causal_contract: >
+  Bronze yfinance uses available_at = timestamp + 1D as conservative PIT
+  availability. Silver merges backward_asof on effective_available_at.
+markets:
+  US:
+    tickers: [^GSPC, ^IXIC, ^VIX, DX-Y.NYB, TLT]
+    timezone: America/New_York
+    typical_close_local: '16:00'
+    notes: Yahoo daily bars are normalized to UTC midnight; conservative +1D availability remains authoritative.
+  Europe:
+    tickers: [^FCHI, ^GDAXI]
+    timezone: Europe/Paris
+    typical_close_local: '17:30'
+    notes: Future sprint can replace +1D with native exchange-close availability.
+  Japan:
+    tickers: [^N225]
+    timezone: Asia/Tokyo
+    typical_close_local: '15:00'
+    notes: Calendar gaps are expected around Japanese holidays.
+  Futures:
+    tickers: [GC=F, CL=F]
+    timezone: America/Chicago
+    typical_close_local: daily_settlement_varies
+    notes: Settlement calendars can differ by contract.
